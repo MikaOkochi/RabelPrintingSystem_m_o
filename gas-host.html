@@ -1,0 +1,52 @@
+<script>
+  // ローカル開発時に 'google.script.run' が存在しないエラーを防ぐためのダミー
+  if (typeof google === 'undefined' || typeof google.script === 'undefined') {
+    window.google = {
+      script: {
+        run: new Proxy({}, {
+          get(target, prop) {
+            // withSuccessHandlerやwithFailureHandler以外の関数呼び出しを模倣
+            if (prop !== 'withSuccessHandler' && prop !== 'withFailureHandler') {
+              return (...args) => {
+                console.log(`Simulating call to GAS function: ${prop}`, args);
+                
+                // processCsvDataが呼ばれた場合のダミーレスポンス
+                if (prop === 'processCsvData') {
+                  const dummyData = [
+                    { id: 'csv-dummy-1', name: 'CSVからのダミー会社', address: 'ダミー住所123', postalCode: '999-9999', title: '御中' }
+                  ];
+                  // 登録された成功ハンドラを呼び出す
+                  if (window.google.script.run._successHandler) {
+                    setTimeout(() => window.google.script.run._successHandler(dummyData), 500);
+                  }
+                }
+                
+                // createPdfが呼ばれた場合のダミーレスポンス
+                if (prop === 'createPdf') {
+                   if (window.google.script.run._successHandler) {
+                    setTimeout(() => window.google.script.run._successHandler('dummy-pdf-url'), 500);
+                  }
+                }
+
+                return window.google.script.run;
+              };
+            }
+            // withSuccessHandler, withFailureHandlerの呼び出しは、ハンドラを保存する
+            if (prop === 'withSuccessHandler') {
+              return (handler) => {
+                window.google.script.run._successHandler = handler;
+                return window.google.script.run;
+              };
+            }
+            if (prop === 'withFailureHandler') {
+              return (handler) => {
+                window.google.script.run._failureHandler = handler;
+                return window.google.script.run;
+              };
+            }
+          },
+        }),
+      },
+    };
+  }
+</script>
